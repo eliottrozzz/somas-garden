@@ -1,0 +1,11 @@
+seed,agent_name,clonal,blightChance,dailyGrowthPercent,months,days,plots,agents,our_agents,blight,bumper,blight_rescued,plot_failed,excluded_blight,excluded_starved,our_excluded_blight,our_excluded_starved,gift,gift_carrots,our_gift,our_gift_carrots,donation,donation_carrots,our_donation,our_donation_carrots,funding,rejected,ration_breach,plot_days,gov_plot_days,quota_plot_days,mean_field_fraction
+101,ko-pacemaker,true,0.04,30,12,30,6,300,300,45,57,0,45,2280,0,2280,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6851666666666669
+102,ko-pacemaker,true,0.04,30,12,30,6,300,300,43,48,0,43,2180,0,2180,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6574777777777766
+103,ko-pacemaker,true,0.04,30,12,30,6,300,300,45,57,0,45,2290,0,2290,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6509787037037047
+104,ko-pacemaker,true,0.04,30,12,30,6,300,300,52,43,0,52,2630,0,2630,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.618914814814815
+105,ko-pacemaker,true,0.04,30,12,30,6,300,300,50,53,0,50,2530,0,2530,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6465138888888887
+106,ko-pacemaker,true,0.04,30,12,30,6,300,300,51,47,0,51,2610,0,2610,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6558648148148148
+107,ko-pacemaker,true,0.04,30,12,30,6,300,300,46,58,0,46,2270,0,2270,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.7079046296296299
+108,ko-pacemaker,true,0.04,30,12,30,6,300,300,46,63,0,46,2260,0,2260,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6629444444444448
+109,ko-pacemaker,true,0.04,30,12,30,6,300,300,50,44,0,50,2530,0,2530,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6033074074074085
+110,ko-pacemaker,true,0.04,30,12,30,6,300,300,52,44,0,52,2610,0,2610,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.6177157407407413

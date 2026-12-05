@@ -45,7 +45,7 @@ func main() {
 }
 
 type labFlags struct {
-	genes, events                        string
+	genes, events, trace                 string
 	clonal, showGenes, skipCheck, detach bool
 }
 
@@ -72,6 +72,13 @@ func run(args []string) error {
 		}
 		defer events.close()
 	}
+	var trace *traceLog
+	if lab.trace != "" {
+		if trace, err = newTraceLog(lab.trace); err != nil {
+			return err
+		}
+		defer trace.close()
+	}
 	attach := func(w *society.World) (func(), error) {
 		w.RawViews = !lab.detach
 		ours := map[int]bool{}
@@ -85,7 +92,7 @@ func run(args []string) error {
 				}
 			}
 		}
-		t := &tracker{w: w, ours: ours}
+		t := &tracker{w: w, ours: ours, trace: trace}
 		for _, a := range w.Agents {
 			if a.Team == 0 || lab.clonal {
 				ours[a.ID] = true
@@ -131,6 +138,8 @@ func splitArgs(args []string) (labFlags, []string, error) {
 			lab.genes, err = takeValue()
 		case "events":
 			lab.events, err = takeValue()
+		case "trace":
+			lab.trace, err = takeValue()
 		case "clonal":
 			lab.clonal = !hasValue || value == "true"
 		case "show-genes":
@@ -234,6 +243,9 @@ type tracker struct {
 
 	plotDays, govPlotDays, quotaPlotDays int
 	fieldFraction                        float64
+
+	trace                 *traceLog
+	starvedOn, blightedOn map[int]int // exclusions per plot since the last daily sample
 }
 
 func (t *tracker) add(key string, amount float64) {
@@ -270,6 +282,16 @@ func (t *tracker) scan() {
 				cause = "blight"
 			}
 			t.add("excluded_"+cause, 0)
+			if t.trace != nil {
+				if t.starvedOn == nil {
+					t.starvedOn, t.blightedOn = map[int]int{}, map[int]int{}
+				}
+				if cause == "starved" {
+					t.starvedOn[e.Plot]++
+				} else {
+					t.blightedOn[e.Plot]++
+				}
+			}
 			if ours {
 				t.add("our_excluded_"+cause, 0)
 			}
@@ -292,7 +314,66 @@ func (t *tracker) scan() {
 		if capacity > 0 {
 			t.fieldFraction += float64(stock) / float64(capacity)
 		}
+		if t.trace != nil {
+			t.trace.write(t)
+			t.starvedOn, t.blightedOn = nil, nil
+		}
 	}
+}
+
+// traceLog writes one row per plot per day, sampled at the day's first
+// decision, for diagnosing what happens inside a world.
+type traceLog struct {
+	file   *os.File
+	writer *csv.Writer
+}
+
+func newTraceLog(path string) (*traceLog, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	l := &traceLog{file: f, writer: csv.NewWriter(f)}
+	return l, l.writer.Write([]string{"seed", "absolute_day", "month", "day", "phase", "plot", "residents", "stock",
+		"capacity", "government", "harvest_order", "quota", "trade_rep", "trade_food", "resident_food",
+		"mean_body", "starved", "blight_excluded"})
+}
+
+func (l *traceLog) write(t *tracker) {
+	w := t.w
+	for _, p := range w.Plots {
+		residents, food, body := 0, 0, 0.0
+		for _, a := range w.Agents {
+			if a.Alive && a.Plot == p.ID {
+				residents++
+				food += a.Food
+				body += a.Body
+			}
+		}
+		rep, repFood := -1, 0
+		if id, ok := p.Roles["trade"]; ok && id >= 0 && id < len(w.Agents) {
+			rep, repFood = id, w.Agents[id].Food
+		}
+		quota := ""
+		if q := p.Rules["quota"]; q.Mode == "limited" {
+			quota = num(q.Amount)
+		}
+		_ = l.writer.Write([]string{
+			strconv.FormatInt(w.Seed, 10), strconv.Itoa(w.AbsoluteDay), strconv.Itoa(w.Month), strconv.Itoa(w.Day),
+			w.Phase, strconv.Itoa(p.ID), strconv.Itoa(residents), strconv.Itoa(p.Stock), strconv.Itoa(p.Capacity),
+			strconv.FormatBool(p.Government), p.Rules["harvestOrder"].Mode, quota, strconv.Itoa(rep),
+			strconv.Itoa(repFood), strconv.Itoa(food), num(body / float64(max(1, residents))),
+			strconv.Itoa(t.starvedOn[p.ID]), strconv.Itoa(t.blightedOn[p.ID]),
+		})
+	}
+}
+
+func (l *traceLog) close() {
+	l.writer.Flush()
+	_ = l.file.Close()
 }
 
 var eventColumns = []string{

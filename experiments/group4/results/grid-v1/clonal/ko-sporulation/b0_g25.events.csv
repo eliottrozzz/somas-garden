@@ -1,0 +1,11 @@
+seed,agent_name,clonal,blightChance,dailyGrowthPercent,months,days,plots,agents,our_agents,blight,bumper,blight_rescued,plot_failed,excluded_blight,excluded_starved,our_excluded_blight,our_excluded_starved,gift,gift_carrots,our_gift,our_gift_carrots,donation,donation_carrots,our_donation,our_donation_carrots,funding,rejected,ration_breach,plot_days,gov_plot_days,quota_plot_days,mean_field_fraction
+101,ko-sporulation,true,0,25,12,30,6,300,300,0,79,0,0,0,2928,0,2928,0,0,0,0,0,0,0,0,368,0,0,2160,2072,1224,0.6349583333333331
+102,ko-sporulation,true,0,25,12,30,6,300,300,0,69,0,0,0,3110,0,3110,0,0,0,0,0,0,0,0,351,0,0,2160,2082,1235,0.6183953703703704
+103,ko-sporulation,true,0,25,12,30,6,300,300,0,66,0,0,0,3141,0,3141,0,0,0,0,0,0,0,0,339,0,0,2160,2072,1262,0.6248101851851855
+104,ko-sporulation,true,0,25,12,30,6,300,300,0,85,0,0,0,3028,0,3028,0,0,0,0,0,0,0,0,365,0,0,2160,2081,1232,0.6306305555555557
+105,ko-sporulation,true,0,25,12,30,6,300,300,0,76,0,0,0,2905,0,2905,0,0,0,0,0,0,0,0,368,0,0,2160,2082,1242,0.6263685185185185
+106,ko-sporulation,true,0,25,12,30,6,300,300,0,75,0,0,0,2931,0,2931,0,0,0,0,0,0,0,0,385,0,0,2160,2082,1289,0.6291324074074072
+107,ko-sporulation,true,0,25,12,30,6,300,300,0,74,0,0,0,3168,0,3168,0,0,0,0,0,0,0,0,359,0,0,2160,2080,1238,0.6102685185185184
+108,ko-sporulation,true,0,25,12,30,6,300,300,0,70,0,0,0,3022,0,3022,0,0,0,0,0,0,0,0,366,0,0,2160,2078,1271,0.628940740740741
+109,ko-sporulation,true,0,25,12,30,6,300,300,0,85,0,0,0,2847,0,2847,0,0,0,0,0,0,0,0,368,0,0,2160,2078,1212,0.6587250000000002
+110,ko-sporulation,true,0,25,12,30,6,300,300,0,77,0,0,0,3080,0,3080,0,0,0,0,0,0,0,0,386,0,0,2160,2072,1223,0.6316750000000003

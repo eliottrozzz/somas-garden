@@ -12,6 +12,8 @@ decisions are logged in [DECISIONS.md](DECISIONS.md).
 | `dicty/` | The generated copy (`*_gen.go`, never edit) and `lab.go`, which supplies what the official runtime wraps around an agent. |
 | `labsrc/` | Fingerprints the agent sources; the harness refuses to run a stale copy. |
 | `cmd/dictylab/` | The harness. It accepts every flag of the official runner (`experiments/agenttest`) and writes the same CSV. |
+| `analysis/analyse.py` | Plan task 2.2: tests H1/H2 by the fixed rules and draws the figures from `results/grid-v1*/` (Python venv with `requirements.txt`). |
+| `results/` | `grid-v1/` (seeds 101–110, every cell), `grid-v1-s111/` (seeds 111–120, growth-40 row), `analysis/` (generated tables and `decisions.md`), `figs/` (figures and their readings). |
 | `../../pkg/society` | One lab-only engine change: `World.RawViews` skips the defensive JSON copy of each observation (see below). |
 
 ## Run it
@@ -31,6 +33,7 @@ Extra flags beyond the official runner's:
 | `-genes FILE\|JSON` | Override genes, e.g. `-genes '{"stalk":0}'` or `-genes genotypes/solo.json`. Unknown names are errors. |
 | `-clonal` | Every agent in the world runs our agent (the opponent teams are relabelled `<name>/1`, `<name>/2`, ...). |
 | `-events FILE` | Per-world event metrics: blights, rescues, failed plots, exclusions by cause (all and ours), relief gifts and donations (all and ours), government and quota plot-days, mean field fraction. |
+| `-trace FILE` | One row per plot per day (sampled at the day's first decision): residents, field stock, government, harvest order, quota, Trade rep and its store, residents' food and body, and the exclusions since the previous sample. For diagnosing single worlds; large for long sweeps. |
 | `-show-genes` | Print the gene values after overrides, then exit. |
 | `-detach` | Keep the engine's JSON copy of each observation. It is slow and only exists to check that the fast default changes nothing. |
 

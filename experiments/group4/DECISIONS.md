@@ -62,3 +62,26 @@ Append-only. Each entry records what was decided, why, and what was rejected.
   value stops quota motions. A single switch keeps the submitted behaviour identical, which was verified on 3 baselines.
 - **Rejected:** separate bool genes (more surface in the submitted agent) and lab-only patches to the generated copy (the
   experiment would no longer test the code we submit).
+
+## 2026-12-05: The headline row gets 20 held-out seeds
+- **Decided:** growth 40 (the row F1 and F3 are drawn from) uses seeds 101–120. Every other cell uses 101–110. Seeds
+  111–120 live in `results/grid-v1-s111/`.
+- **Why:** the plan specified 20 seeds for the headline cells, and the first sweep ran 10 everywhere.
+
+## 2026-12-05: H1/H2 are "n/a" where organising never pays
+- **Decided:** if WT − SOLO is ≤ 0 at every blight level (growth 25), the report marks H1 and H2 "n/a (never pays)"
+  instead of applying the rule literally.
+- **Why:** the literal rule passes there on a *shrinking disadvantage* (ρ = 0.97 as everyone dies), which is not the advantage
+  H1 is about. The primary test (growth 40) is unaffected, and the rule is not changed after seeing the results.
+
+## 2026-12-05: Results are committed on the lab branch
+- **Decided:** commit `results/grid-v1*/` (about 7 MB of CSVs), `results/analysis/` and `results/figs/`.
+- **Why:** teammates can re-run or extend the analysis without 45 minutes of simulation, and the report's numbers stay
+  traceable to the worlds behind them. The branch is never PR'd upstream, so it does not affect the submission. Upstream's
+  `.gitignore` excludes `experiments/**/results/`, so these are added with `git add -f`, on this branch only.
+- **Rejected:** regenerating on demand. That needs WSL/Go and the exact sweep commands, which makes the evidence harder to audit.
+
+## 2026-12-05: `-trace` for single-world diagnosis
+- **Decided:** the harness can log every plot's state each day. It found the growth-25 mechanism: zero surplus plus the
+  Trade rep's relief stockpile leads to compounding field collapse. It only reads state: the same world with and without
+  `-trace` gives identical CSVs.
