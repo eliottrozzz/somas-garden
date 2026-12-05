@@ -308,4 +308,8 @@ type World struct {
 	nextEvent               int
 	reads                   map[int][]Event
 	receipts                map[int][]Event
+
+	// RawViews (Group 4 lab branch only) skips the defensive JSON copy of each
+	// custom decider's observation. The decider must treat its view as read-only.
+	RawViews bool
 }

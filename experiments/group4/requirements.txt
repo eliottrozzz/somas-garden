@@ -1,0 +1,6 @@
+# Analysis and figures for the Group 4 lab. Older releases on purpose: Windows
+# Smart App Control blocked a DLL in the newest numpy wheel (see DECISIONS.md).
+numpy==1.26.4
+pandas==2.2.2
+matplotlib==3.8.4
+scipy==1.13.1

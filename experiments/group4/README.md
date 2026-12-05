@@ -1,0 +1,51 @@
+# Group 4 lab: Dicty experiments
+
+The lab bench for The Organisation's agent (`teams/group-4/`). It lives on the team fork's `group-4/lab` branch and is
+**never PR'd upstream**: the upstream PR contains only `teams/group-4/`. The study plan is in the team's `plans/dicty-amoeba.md`;
+decisions are logged in [DECISIONS.md](DECISIONS.md).
+
+## What is here
+
+| Path | What it is |
+|---|---|
+| `gen/` | Copies `teams/group-4/*.go` into package `dicty`. Every top-level `const` (a "gene") becomes a `var`, so a run can override it. |
+| `dicty/` | The generated copy (`*_gen.go`, never edit) and `lab.go`, which supplies what the official runtime wraps around an agent. |
+| `labsrc/` | Fingerprints the agent sources; the harness refuses to run a stale copy. |
+| `cmd/dictylab/` | The harness. It accepts every flag of the official runner (`experiments/agenttest`) and writes the same CSV. |
+| `../../pkg/society` | One lab-only engine change: `World.RawViews` skips the defensive JSON copy of each observation (see below). |
+
+## Run it
+
+After any change to `teams/group-4/`, regenerate first. The harness tells you if you forget.
+
+```sh
+go run ./experiments/group4/gen
+go run ./experiments/group4/cmd/dictylab -agent-name WT -opponents warden,locust,envoy,baron,sunchaser \
+    -agent-copies 50 -opponent-copies 50 -seed 1 -seeds 10 -output results/wt.csv -events results/wt-events.csv
+```
+
+Extra flags beyond the official runner's:
+
+| Flag | Effect |
+|---|---|
+| `-genes FILE\|JSON` | Override genes, e.g. `-genes '{"stalk":0}'` or `-genes genotypes/solo.json`. Unknown names are errors. |
+| `-clonal` | Every agent in the world runs our agent (the opponent teams are relabelled `<name>/1`, `<name>/2`, ...). |
+| `-events FILE` | Per-world event metrics: blights, rescues, failed plots, exclusions by cause (all and ours), relief gifts and donations (all and ours), government and quota plot-days, mean field fraction. |
+| `-show-genes` | Print the gene values after overrides, then exit. |
+| `-detach` | Keep the engine's JSON copy of each observation. It is slow and only exists to check that the fast default changes nothing. |
+
+**Windows with Smart App Control:** SAC blocks freshly built Windows executables, including `go run`'s and the official
+runner's `strategy.exe`. Run everything inside WSL instead, where SAC does not apply.
+
+## Why the results can be trusted (verified 2026-12-05)
+
+1. **Matches the official runner byte for byte.** The official runner (`go run ./cmd/agenttest`, with our agent compiled
+   into a JSON worker) gave a 2-month, 300-agent world (seed 42, 50 copies each of us, Wardens, Locusts, Envoys, Barons and
+   Sunchasers). `dictylab` with the same flags produced an identical CSV, both on Windows and in WSL.
+2. **The fast path changes nothing.** For custom agents, the engine JSON-copies every observation, including about 3,000
+   recent events, before each decision. That copy is the entire cost. `RawViews` skips it. Three harsh 12-month worlds
+   (blight 0.12, growth 35, 23–42 failed plots each) gave identical results *and* event CSVs with and without `-detach`,
+   taking 1.7 s against 1 min 54 s. A full 300-agent, 12-month mixed world (seed 42) was also identical: 3 s against about
+   45 min. The agent must treat its view as read-only, which Dicty does.
+3. **The event metrics add up.** In those worlds, exclusions in the event log equal the CSV's per-team exclusions (all teams
+   and ours), every blight is either rescued or failed, and plot-days equal 6 plots × 360 days.

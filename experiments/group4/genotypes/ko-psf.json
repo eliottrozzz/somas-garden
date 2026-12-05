@@ -1,0 +1,4 @@
+{
+  "_about": "PSF-: no prestarvation sensing. Never proposes a quota and abstains on quota votes.",
+  "knockout": "psf"
+}

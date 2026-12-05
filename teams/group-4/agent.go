@@ -1,23 +1,37 @@
 //go:build agent
 
 // somas:api=9
-// Dialists v5. Our team's dials are fixed at:
-// entrepreneurial 0.1, power 0.1, generosity 0.6, restraint 0.4.
-// Re-tuned on the current rules; each dial is the middle of its tied range.
-// v5 adds insured appetite and a last-day feast (see README).
+// Dicty, a social amoeba (Dialists v5 behaviour). Like Dictyostelium, each
+// cell feeds alone while food lasts and organises when starvation threatens.
+// The team's dials are its genes (old dial names in brackets); power hunger
+// 0.1 is implicit: a Dicty never nominates itself. Each gene was re-tuned on
+// the current rules as the middle of its tied range. See README.
 package main
 
 import "math"
 
 const (
-	entrepreneurial = 0.1
-	generosity      = 0.6
-	restraint       = 0.4
-	// Insured appetite: once our Trade rep holds enough carrots to rescue a
-	// blighted plot, ordinary residents eat this share of their surplus.
-	appetite  = 0.5
-	insurance = 0.5 // relief fund, as a share of the largest other plot's residents
+	pacemaker = 0.1 // [entrepreneurial] chance a cell starts or relays the signal to organise
+	stalk     = 0.6 // [generosity] share of surplus given to Trade, whose store rescues blighted plots
+	psf       = 0.4 // [restraint] prestarvation factor: sense scarcity and push a quota early
+	// Sporulation [insured appetite]: once our Trade rep holds enough carrots
+	// to rescue a blighted plot, ordinary residents eat this share of their surplus.
+	sporulation = 0.5
+	insurance   = 0.5 // relief fund, as a share of the largest other plot's residents
+	// knockout disables one mechanism, as in a lab strain: "pacemaker",
+	// "stalk", "psf", "sporulation", or "solo" (never organises at all).
+	// The submitted agent is the wild type, "".
+	knockout = ""
 )
+
+// expressed reports whether a mechanism is active in this strain. A solo
+// cell keeps only its own eating (sporulation).
+func expressed(gene string) bool {
+	if knockout == "solo" {
+		return gene == "sporulation"
+	}
+	return knockout != gene
+}
 
 // chance is a private draw in [0, 1). The salt keeps separate choices
 // independent of each other.
@@ -50,7 +64,7 @@ func Decide(v View) Action {
 		a.Harvest = harvest(v)
 	case "pledges":
 		// help pay for founding a government
-		if !plot.Government && chance(v, 1) < entrepreneurial {
+		if expressed("pacemaker") && !plot.Government && chance(v, 1) < pacemaker {
 			pledge := math.Min(freeMind(v)-v.Settings.ProposalCost, v.Settings.GovernmentCost/4)
 			if pledge > 0 {
 				a.Pledge = map[string]float64{"local": pledge}
@@ -58,13 +72,18 @@ func Decide(v View) Action {
 		}
 	case "proposals":
 		// one motion from a few of us is enough; the rest save their mind
-		if p, ok := nextMotion(v); ok && chance(v, 2) < entrepreneurial {
+		if !expressed("pacemaker") {
+			break
+		}
+		if p, ok := nextMotion(v); ok && chance(v, 2) < pacemaker {
 			if freeMind(v) >= v.Settings.ProposalCost {
 				a.Proposals = []Proposal{p}
 			}
 		}
 	case "voting":
-		a.OrderedVotes = votes(v)
+		if expressed("pacemaker") {
+			a.OrderedVotes = votes(v)
+		}
 	case "transfers":
 		give(v, &a)
 	case "eating":
@@ -73,9 +92,9 @@ func Decide(v View) Action {
 			// Last day of the month: stores are cleared at the reset, so eat
 			// everything left. Blight relief has already been sent.
 			a.Eat = v.Self.Food
-		} else if fundReady(v) {
+		} else if expressed("sporulation") && fundReady(v) {
 			// Keep one day's food in reserve and eat part of the rest.
-			extra := int(math.Round(appetite * float64(max(0, v.Self.Food-2*need))))
+			extra := int(math.Round(sporulation * float64(max(0, v.Self.Food-2*need))))
 			a.Eat = min(v.Self.Food, a.Eat+extra)
 		}
 		a.Think = freeMind(v)
@@ -149,7 +168,7 @@ func harvest(v View) int {
 
 // Our quota: daily need plus 2 carrots.
 func quota(v View) int {
-	return v.Settings.DailyFood + int(math.Round((1-restraint)*4))
+	return v.Settings.DailyFood + int(math.Round((1-psf)*4))
 }
 
 // Build the plot's institutions in order: government, Trade rep, ranked
@@ -171,8 +190,8 @@ func nextMotion(v View) (Proposal, bool) {
 		}
 		q := Proposal{Kind: "policy", Plot: p.ID, Key: "quota", Rule: Rule{Mode: "limited", Amount: float64(quota(v))}}
 		cur := p.Rules["quota"]
-		low := p.Stock != nil && float64(*p.Stock) <= (0.5+0.5*restraint)*float64(p.Capacity)
-		if (cur.Mode == "limited" && math.Abs(cur.Amount-q.Rule.Amount) >= 1) || (cur.Mode != "limited" && low) {
+		low := p.Stock != nil && float64(*p.Stock) <= (0.5+0.5*psf)*float64(p.Capacity)
+		if expressed("psf") && ((cur.Mode == "limited" && math.Abs(cur.Amount-q.Rule.Amount) >= 1) || (cur.Mode != "limited" && low)) {
 			options = append(options, q)
 		}
 	}
@@ -208,7 +227,7 @@ func votes(v View) []VoteChoice {
 		}
 		// back an institution only some of the time: one Yes is enough to pass
 		yes := func() string {
-			if chance(v, 100+int64(i)) < entrepreneurial {
+			if chance(v, 100+int64(i)) < pacemaker {
 				return "yes"
 			}
 			return ""
@@ -220,6 +239,8 @@ func votes(v View) []VoteChoice {
 			choice = yes()
 		case in.Kind == "revoke" || in.Kind == "dissolve":
 			choice = "no"
+		case in.Key == "quota" && !expressed("psf"):
+			// no prestarvation sensing: abstain on quotas
 		case in.Key == "quota":
 			level := float64(quota(v))
 			if in.Kind != "policy" || in.Rule.Mode != "limited" {
@@ -255,16 +276,16 @@ func votes(v View) []VoteChoice {
 // Trade sends food to the plot that needs the most blight relief.
 func give(v View, a *Action) {
 	p := v.Plots[v.Self.Plot]
-	if j, ok := p.Roles["justice"]; ok && j == v.Self.ID && len(v.SanctionCases) > 0 {
+	if j, ok := p.Roles["justice"]; ok && j == v.Self.ID && len(v.SanctionCases) > 0 && expressed("pacemaker") {
 		c := v.SanctionCases[0]
 		a.Orders = []Order{{Kind: "sanction", Plot: p.ID, Target: c.Target, Evidence: c.Evidence, Sanction: "warning"}}
 	}
 	rep, ok := p.Roles["trade"]
 	spare := v.Self.Food - v.Settings.DailyFood
-	if !ok || spare <= 0 {
+	if !ok || spare <= 0 || !expressed("stalk") {
 		return
 	}
-	share := int(math.Round(generosity * float64(spare)))
+	share := int(math.Round(stalk * float64(spare)))
 	if rep != v.Self.ID {
 		if share > 0 && !repNearlyFull(v, rep) {
 			a.Donate = share

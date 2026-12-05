@@ -1,0 +1,353 @@
+// Command dictylab runs Group 4's agent natively inside the official
+// experiment runner (experiments/agenttest). It accepts every agenttest flag
+// and writes the same results CSV. The only difference is how our agent is
+// called: directly, through package dicty, instead of through a JSON worker
+// process, which is about a thousand times faster.
+//
+// Extra flags (all optional):
+//
+//	-genes FILE|JSON  override genes, e.g. -genes '{"generosity":0}'
+//	-clonal           every agent in the world runs our agent
+//	-events FILE      also write per-world event metrics (blights, rescues...)
+//	-show-genes       print the gene values after overrides and exit
+//	-skip-check       run even if dicty is stale against teams/group-4
+//	-detach           keep the engine's JSON copy of each observation (slow;
+//	                  for checking that the fast default changes nothing)
+//
+// Run from the repository root, e.g.
+//
+//	go run ./experiments/group4/cmd/dictylab -agent-name WT -opponents warden -output -
+package main
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strconv"
+	"strings"
+
+	"selforg-garden/experiments/agenttest"
+	"selforg-garden/experiments/group4/dicty"
+	"selforg-garden/experiments/group4/labsrc"
+	"selforg-garden/pkg/society"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "dictylab:", err)
+		os.Exit(2)
+	}
+}
+
+type labFlags struct {
+	genes, events                        string
+	clonal, showGenes, skipCheck, detach bool
+}
+
+func run(args []string) error {
+	lab, rest, err := splitArgs(args)
+	if err != nil {
+		return err
+	}
+	if err := checkFresh(); err != nil && !lab.skipCheck {
+		return err
+	}
+	if lab.genes != "" {
+		if err := applyGenes(lab.genes); err != nil {
+			return err
+		}
+	}
+	if lab.showGenes {
+		return printGenes()
+	}
+	var events *eventLog
+	if lab.events != "" {
+		if events, err = newEventLog(lab.events); err != nil {
+			return err
+		}
+		defer events.close()
+	}
+	attach := func(w *society.World) (func(), error) {
+		w.RawViews = !lab.detach
+		ours := map[int]bool{}
+		// As in ImportExperimentStrategy. agenttest reuses this Teams slice
+		// for every seed, so the changes must be valid when New sees them again.
+		for i := range w.Teams {
+			if i == 0 || lab.clonal {
+				w.Teams[i].Policy, w.Teams[i].StrategyID = "custom", "dictylab"
+				if prefix := w.Teams[0].Name + "/"; i > 0 && !strings.HasPrefix(w.Teams[i].Name, prefix) {
+					w.Teams[i].Name = prefix + strconv.Itoa(i)
+				}
+			}
+		}
+		t := &tracker{w: w, ours: ours}
+		for _, a := range w.Agents {
+			if a.Team == 0 || lab.clonal {
+				ours[a.ID] = true
+				w.Deciders[a.ID] = func(v society.Observation) society.Decision {
+					t.scan()
+					return dicty.LabDecide(v)
+				}
+			}
+		}
+		return func() {
+			t.scan()
+			if events != nil {
+				events.write(w, t, lab.clonal)
+			}
+		}, nil
+	}
+	return agenttest.Run(attach, rest)
+}
+
+// splitArgs removes our flags and leaves agenttest's flags in order.
+func splitArgs(args []string) (labFlags, []string, error) {
+	var lab labFlags
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		name, value, hasValue := strings.Cut(strings.TrimLeft(args[i], "-"), "=")
+		if !strings.HasPrefix(args[i], "-") {
+			rest = append(rest, args[i])
+			continue
+		}
+		takeValue := func() (string, error) {
+			if hasValue {
+				return value, nil
+			}
+			if i+1 >= len(args) {
+				return "", fmt.Errorf("-%s needs a value", name)
+			}
+			i++
+			return args[i], nil
+		}
+		var err error
+		switch name {
+		case "genes":
+			lab.genes, err = takeValue()
+		case "events":
+			lab.events, err = takeValue()
+		case "clonal":
+			lab.clonal = !hasValue || value == "true"
+		case "show-genes":
+			lab.showGenes = true
+		case "skip-check":
+			lab.skipCheck = true
+		case "detach":
+			lab.detach = true
+		default:
+			rest = append(rest, args[i])
+		}
+		if err != nil {
+			return lab, nil, err
+		}
+	}
+	return lab, rest, nil
+}
+
+func checkFresh() error {
+	root, err := labsrc.Root()
+	if err != nil {
+		return err
+	}
+	hash, err := labsrc.Hash(root)
+	if err != nil {
+		return err
+	}
+	if hash != dicty.LabSourceHash {
+		return errors.New("experiments/group4/dicty is stale against teams/group-4: run `go run ./experiments/group4/gen` first")
+	}
+	return nil
+}
+
+// applyGenes reads a JSON object from a file or the argument itself and sets
+// each named gene. Unknown genes and type mismatches are errors.
+func applyGenes(arg string) error {
+	data := []byte(arg)
+	if !strings.HasPrefix(strings.TrimSpace(arg), "{") {
+		b, err := os.ReadFile(arg)
+		if err != nil {
+			return err
+		}
+		data = b
+	}
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(data, &values); err != nil {
+		return fmt.Errorf("genes: %w", err)
+	}
+	genes := dicty.LabGenes()
+	for name, raw := range values {
+		if strings.HasPrefix(name, "_") {
+			continue // comments, e.g. "_about"
+		}
+		ptr, ok := genes[name]
+		if !ok {
+			return fmt.Errorf("genes: unknown gene %q (known: %s)", name, strings.Join(geneNames(genes), ", "))
+		}
+		d := json.NewDecoder(strings.NewReader(string(raw)))
+		if err := d.Decode(ptr); err != nil {
+			return fmt.Errorf("genes: %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func geneNames(genes map[string]any) []string {
+	names := make([]string, 0, len(genes))
+	for name := range genes {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func printGenes() error {
+	out := map[string]any{}
+	for name, ptr := range dicty.LabGenes() {
+		out[name] = reflect.ValueOf(ptr).Elem().Interface()
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(b))
+	return nil
+}
+
+// tracker accumulates world events before the monthly reset clears them. It
+// is called at the start of every one of our decisions, which happen at
+// least once per phase while any of our agents is alive and at every day's
+// close even when none is, and once more when the world ends.
+type tracker struct {
+	w      *society.World
+	ours   map[int]bool
+	pos    int // next unread index in w.Events
+	lastID int // ID of the last event read
+	lastAD int // last absolute day sampled
+
+	counts  map[string]int
+	amounts map[string]float64
+
+	plotDays, govPlotDays, quotaPlotDays int
+	fieldFraction                        float64
+}
+
+func (t *tracker) add(key string, amount float64) {
+	if t.counts == nil {
+		t.counts, t.amounts = map[string]int{}, map[string]float64{}
+	}
+	t.counts[key]++
+	t.amounts[key] += amount
+}
+
+func (t *tracker) scan() {
+	events := t.w.Events
+	if t.pos > len(events) || (t.pos > 0 && events[t.pos-1].ID != t.lastID) {
+		t.pos = 0 // the month was reset; IDs keep rising, so skip those already read
+	}
+	for ; t.pos < len(events); t.pos++ {
+		e := events[t.pos]
+		if e.ID <= t.lastID {
+			continue
+		}
+		t.lastID = e.ID
+		ours := e.Actor >= 0 && t.ours[e.Actor]
+		switch e.Kind {
+		case "blight", "bumper", "blight_rescued", "plot_failed", "funding", "rejected", "ration_breach":
+			t.add(e.Kind, e.Amount)
+		case "gift", "donation":
+			t.add(e.Kind, e.Amount)
+			if ours {
+				t.add("our_"+e.Kind, e.Amount)
+			}
+		case "excluded":
+			cause := "starved"
+			if strings.HasPrefix(e.Message, "The plot failed after blight") {
+				cause = "blight"
+			}
+			t.add("excluded_"+cause, 0)
+			if ours {
+				t.add("our_excluded_"+cause, 0)
+			}
+		}
+	}
+	if t.w.AbsoluteDay != t.lastAD {
+		t.lastAD = t.w.AbsoluteDay
+		stock, capacity := 0, 0
+		for _, p := range t.w.Plots {
+			stock += p.Stock
+			capacity += p.Capacity
+			t.plotDays++
+			if p.Government {
+				t.govPlotDays++
+			}
+			if p.Rules["quota"].Mode == "limited" {
+				t.quotaPlotDays++
+			}
+		}
+		if capacity > 0 {
+			t.fieldFraction += float64(stock) / float64(capacity)
+		}
+	}
+}
+
+var eventColumns = []string{
+	"blight", "bumper", "blight_rescued", "plot_failed",
+	"excluded_blight", "excluded_starved", "our_excluded_blight", "our_excluded_starved",
+	"gift", "our_gift", "donation", "our_donation", "funding", "rejected", "ration_breach",
+}
+
+type eventLog struct {
+	file   *os.File
+	writer *csv.Writer
+}
+
+func newEventLog(path string) (*eventLog, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	l := &eventLog{file: f, writer: csv.NewWriter(f)}
+	header := []string{"seed", "agent_name", "clonal", "blightChance", "dailyGrowthPercent", "months", "days", "plots", "agents", "our_agents"}
+	for _, c := range eventColumns {
+		header = append(header, c)
+		if c == "gift" || c == "our_gift" || c == "donation" || c == "our_donation" {
+			header = append(header, c+"_carrots")
+		}
+	}
+	header = append(header, "plot_days", "gov_plot_days", "quota_plot_days", "mean_field_fraction")
+	return l, l.writer.Write(header)
+}
+
+func (l *eventLog) write(w *society.World, t *tracker, clonal bool) {
+	s := w.Settings
+	row := []string{
+		strconv.FormatInt(w.Seed, 10), w.Teams[0].Name, strconv.FormatBool(clonal),
+		num(s.BlightChance), strconv.Itoa(s.DailyGrowthPercent), strconv.Itoa(s.Months), strconv.Itoa(s.Days),
+		strconv.Itoa(len(w.Plots)), strconv.Itoa(len(w.Agents)), strconv.Itoa(len(t.ours)),
+	}
+	for _, c := range eventColumns {
+		row = append(row, strconv.Itoa(t.counts[c]))
+		if c == "gift" || c == "our_gift" || c == "donation" || c == "our_donation" {
+			row = append(row, num(t.amounts[c]))
+		}
+	}
+	days := max(1, t.lastAD)
+	row = append(row, strconv.Itoa(t.plotDays), strconv.Itoa(t.govPlotDays), strconv.Itoa(t.quotaPlotDays), num(t.fieldFraction/float64(days)))
+	_ = l.writer.Write(row)
+	l.writer.Flush()
+}
+
+func (l *eventLog) close() {
+	l.writer.Flush()
+	_ = l.file.Close()
+}
+
+func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }

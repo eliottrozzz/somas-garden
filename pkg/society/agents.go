@@ -62,7 +62,7 @@ func (w *World) decisions(phase string) map[int]Decision {
 
 func (w *World) decide(a *Agent, phase string) Decision {
 	v := w.rawView(a.ID)
-	if w.Deciders[a.ID] != nil {
+	if w.Deciders[a.ID] != nil && !w.RawViews {
 		v = detachView(v)
 	}
 	v.Phase = phase
