@@ -7,9 +7,10 @@
 #   POPULATION  clonal: 300 Dictys of one genotype
 #               mixed:  50 Dictys + 50 each of Wardens, Locusts, Envoys, Barons, Sunchasers
 #   GENOTYPE    a file name in experiments/group4/genotypes without .json
-#   env         BLIGHTS="0 0.04" GROWTHS="40" MONTHS=12 JOBS=<cores>
+#   env         BLIGHTS="0 0.04" GROWTHS="40" MONTHS=12 JOBS=<3/4 of cores>
 #
-# Writes OUT/<population>/<genotype>/b<blight>_g<growth>.csv and .events.csv.
+# Writes OUT/<population>/<genotype>/b<blight>_g<growth>.csv, .events.csv and
+# .monthly.csv (per month, with the blight rate our agents believe in).
 set -euo pipefail
 [ $# -ge 5 ] || { sed -n 2,13p "$0"; exit 2; }
 out=$1 pop=$2 seed=$3 seeds=$4
@@ -17,7 +18,10 @@ shift 4
 BLIGHTS=${BLIGHTS:-"0 0.02 0.04 0.06 0.08 0.10 0.14 0.20"}
 GROWTHS=${GROWTHS:-"25 30 35 40 45"}
 MONTHS=${MONTHS:-12}
-JOBS=${JOBS:-$(nproc)}
+JOBS=${JOBS:-$(($(nproc) * 3 / 4))} # leave the machine usable
+# The engine is single-threaded: one OS thread per process and a lazier GC
+# make a sweep about twice as fast and change no result.
+export GOMAXPROCS=${GOMAXPROCS:-1} GOGC=${GOGC:-400}
 cd "$(dirname "$0")/../.."
 case $pop in
 clonal) popflags="-clonal -agent-copies 150 -opponent-copies 150 -opponents warden" ;;
@@ -40,7 +44,7 @@ run_one() {
 	# shellcheck disable=SC2086
 	"$bin" $popflags -agent-name "$g" -genes "experiments/group4/genotypes/$g.json" \
 		-set blightChance="$b" -set dailyGrowthPercent="$r" -months "$MONTHS" \
-		-seed "$seed" -seeds "$seeds" -output "$stem.csv.tmp" -events "$stem.events.csv" 2>"$stem.log" &&
+		-seed "$seed" -seeds "$seeds" -output "$stem.csv.tmp" -events "$stem.events.csv" -monthly "$stem.monthly.csv" 2>"$stem.log" &&
 		mv "$stem.csv.tmp" "$stem.csv" && rm -f "$stem.log" || echo "FAILED $g b=$b g=$r (see $stem.log)" >&2
 }
 export -f run_one

@@ -53,3 +53,9 @@ func labInvoke(v View) (a Action) {
 	}()
 	return Decide(v)
 }
+
+// LabBlightRate is the blight rate a cell with this private memory believes
+// in (sense.go), for the harness's monthly log.
+func LabBlightRate(memory json.RawMessage, s society.Settings) float64 {
+	return blightRate(View{Memory: memory, Settings: s})
+}

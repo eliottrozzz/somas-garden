@@ -1,23 +1,25 @@
 //go:build agent
 
 // somas:api=9
-// Dicty, a social amoeba (Dialists v5 behaviour). Like Dictyostelium, each
-// cell feeds alone while food lasts and organises when starvation threatens.
-// The team's dials are its genes (old dial names in brackets); power hunger
-// 0.1 is implicit: a Dicty never nominates itself. Each gene was re-tuned on
-// the current rules as the middle of its tied range. See README.
+// Dicty v6, the plastic social amoeba. Like Dictyostelium, each cell feeds
+// alone while food lasts and organises when starvation threatens. v6 senses
+// how harsh its world is (sense.go) and invests in the organisation to match:
+// a bigger relief fund and less eating when blight is common, no fund at all
+// when it never comes. The team's old dials are its genes (old names in
+// brackets); power hunger 0.1 is implicit: a Dicty never nominates itself.
+// See README.
 package main
 
 import "math"
 
 const (
 	pacemaker = 0.1 // [entrepreneurial] chance a cell starts or relays the signal to organise
-	stalk     = 0.6 // [generosity] share of surplus given to Trade, whose store rescues blighted plots
-	psf       = 0.4 // [restraint] prestarvation factor: sense scarcity and push a quota early
-	// Sporulation [insured appetite]: once our Trade rep holds enough carrots
-	// to rescue a blighted plot, ordinary residents eat this share of their surplus.
-	sporulation = 0.5
-	insurance   = 0.5 // relief fund, as a share of the largest other plot's residents
+	psf       = 0.4 // [restraint] prestarvation factor: how tight a quota to push once the field is low
+	// stalk [generosity] and sporulation [insured appetite] now follow the
+	// blight rate through the reaction norm in sense.go. These values are
+	// used only when norm is "fixed" (lab tuning).
+	stalk       = 0.6 // share of surplus given to Trade, whose store rescues blighted plots
+	sporulation = 0.5 // share of surplus eaten once the relief fund is ready
 	// knockout disables one mechanism, as in a lab strain: "pacemaker",
 	// "stalk", "psf", "sporulation", or "solo" (never organises at all).
 	// The submitted agent is the wild type, "".
@@ -44,6 +46,12 @@ func Decide(v View) Action {
 	if v.Phase == "placement" {
 		p := defaultPlot(v)
 		a.PlotChoice = &p
+		return a
+	}
+	if v.Phase == "close" {
+		// Every cell, even one excluded this month, watches every plot's
+		// crop at the end of each day and remembers it across meteors.
+		observe(v, &a)
 		return a
 	}
 	if v.Self.Plot < 0 || v.Self.Plot >= len(v.Plots) {
@@ -94,7 +102,8 @@ func Decide(v View) Action {
 			a.Eat = v.Self.Food
 		} else if expressed("sporulation") && fundReady(v) {
 			// Keep one day's food in reserve and eat part of the rest.
-			extra := int(math.Round(sporulation * float64(max(0, v.Self.Food-2*need))))
+			_, spore := reactionNorm(blightRate(v))
+			extra := int(math.Round(spore * float64(max(0, v.Self.Food-2*need))))
 			a.Eat = min(v.Self.Food, a.Eat+extra)
 		}
 		a.Think = freeMind(v)
@@ -141,7 +150,8 @@ func gcd(a, b int) int {
 }
 
 // Take what we need today, plus our share of what grows back overnight.
-// Never go over the quota.
+// Never go over the quota. Trade also builds the relief fund, but only from
+// a real surplus and only while the world calls for a fund (sense.go).
 func harvest(v View) int {
 	p := v.Plots[v.Self.Plot]
 	need, n := v.Settings.DailyFood, len(p.Residents)
@@ -156,7 +166,11 @@ func harvest(v View) int {
 	}
 	want := max(0, need-v.Self.Food)
 	if rep, ok := p.Roles["trade"]; ok && rep == v.Self.ID {
-		want = max(want, min(2*need, v.Settings.RepresentativeCapacity-v.Self.Food))
+		if surplus(v, v.Self.Plot) && fundTarget(v) > 0 {
+			want = max(want, min(2*need, v.Settings.RepresentativeCapacity-v.Self.Food))
+		} else if v.Self.Food <= need {
+			want = max(want, share)
+		}
 	} else if v.Self.Food <= need {
 		want = max(want, share)
 	}
@@ -166,13 +180,24 @@ func harvest(v View) int {
 	return max(0, want)
 }
 
+// surplus: a full field regrows more than its residents eat. Regrowth is
+// min(r*S, K-S), so the most a plot can yield for ever is K*r/(1+r). Without
+// a surplus every carrot put into the fund comes out of the field's capital,
+// and proportional regrowth compounds the loss until the plot starves.
+func surplus(v View, plot int) bool {
+	p := v.Plots[plot]
+	r := float64(v.Settings.DailyGrowthPercent) / 100
+	return float64(p.Capacity)*r/(1+r) > float64(len(p.Residents)*v.Settings.DailyFood)
+}
+
 // Our quota: daily need plus 2 carrots.
 func quota(v View) int {
 	return v.Settings.DailyFood + int(math.Round((1-psf)*4))
 }
 
 // Build the plot's institutions in order: government, Trade rep, ranked
-// harvest, then our quota once the field is down to 70%.
+// harvest, then our quota once the field falls to its maximum-sustainable-
+// yield stock K/(1+r), where regrowth peaks (71% at 40% growth).
 func nextMotion(v View) (Proposal, bool) {
 	p := v.Plots[v.Self.Plot]
 	if len(p.Residents) == 0 {
@@ -190,7 +215,8 @@ func nextMotion(v View) (Proposal, bool) {
 		}
 		q := Proposal{Kind: "policy", Plot: p.ID, Key: "quota", Rule: Rule{Mode: "limited", Amount: float64(quota(v))}}
 		cur := p.Rules["quota"]
-		low := p.Stock != nil && float64(*p.Stock) <= (0.5+0.5*psf)*float64(p.Capacity)
+		r := float64(v.Settings.DailyGrowthPercent) / 100
+		low := p.Stock != nil && float64(*p.Stock) <= float64(p.Capacity)/(1+r)
 		if expressed("psf") && ((cur.Mode == "limited" && math.Abs(cur.Amount-q.Rule.Amount) >= 1) || (cur.Mode != "limited" && low)) {
 			options = append(options, q)
 		}
@@ -272,8 +298,9 @@ func votes(v View) []VoteChoice {
 	return out
 }
 
-// Justice gives warnings. Everyone gives half their spare food to Trade, and
-// Trade sends food to the plot that needs the most blight relief.
+// Justice gives warnings. Residents give part of their spare food to Trade
+// (more when blight is common), and Trade sends relief to the blighted plot
+// the shared relief plan assigns it (sense.go).
 func give(v View, a *Action) {
 	p := v.Plots[v.Self.Plot]
 	if j, ok := p.Roles["justice"]; ok && j == v.Self.ID && len(v.SanctionCases) > 0 && expressed("pacemaker") {
@@ -285,62 +312,46 @@ func give(v View, a *Action) {
 	if !ok || spare <= 0 || !expressed("stalk") {
 		return
 	}
-	share := int(math.Round(stalk * float64(spare)))
 	if rep != v.Self.ID {
+		generosity, _ := reactionNorm(blightRate(v))
+		share := int(math.Round(generosity * float64(spare)))
 		if share > 0 && !repNearlyFull(v, rep) {
 			a.Donate = share
 		}
 		return
 	}
-	// the plot with the biggest unmet need, first one wins a tie
-	target := -1
-	for i, o := range v.Plots {
-		if _, has := o.Roles["trade"]; has && o.ID != p.ID && o.AidNeeded > 0 {
-			if target < 0 || o.AidNeeded > v.Plots[target].AidNeeded {
-				target = i
-			}
-		}
-	}
+	target := reliefTarget(v)
 	if target < 0 {
 		return
 	}
-	need := v.Plots[target].AidNeeded
-	amount := max(share, min(need, spare))
-	a.Gift = &Offer{To: v.Plots[target].Roles["trade"], Amount: min(amount, spare)}
+	a.Gift = &Offer{To: v.Plots[target].Roles["trade"], Amount: min(spare, v.Plots[target].AidNeeded)}
+}
+
+// lastStore is a resident's most recent public balance, or -1 if unseen.
+func lastStore(v View, id int) int {
+	for i := len(v.Actions) - 1; i >= 0; i-- {
+		if e := v.Actions[i]; e.Actor == id {
+			return e.Food
+		}
+	}
+	return -1
 }
 
 // Don't donate if the rep's store is already 3/4 full.
 func repNearlyFull(v View, rep int) bool {
-	for i := len(v.Actions) - 1; i >= 0; i-- {
-		if e := v.Actions[i]; e.Actor == rep {
-			return e.Food >= v.Settings.RepresentativeCapacity*3/4
-		}
-	}
-	return false
+	return lastStore(v, rep) >= v.Settings.RepresentativeCapacity*3/4
 }
 
-// fundReady: our plot's Trade rep (not us: its store is the relief fund) last
-// showed a store big enough to rescue the largest other plot from a blight.
+// fundReady: no fund is needed, or our plot's Trade rep (not us: its store is
+// the relief fund) last showed a store at least our share of the fund target.
 func fundReady(v View) bool {
-	p := v.Plots[v.Self.Plot]
-	rep, ok := p.Roles["trade"]
+	target := fundTarget(v)
+	if target <= 0 {
+		return true
+	}
+	rep, ok := v.Plots[v.Self.Plot].Roles["trade"]
 	if !ok || rep == v.Self.ID {
 		return false
 	}
-	store := -1
-	for _, e := range v.Actions {
-		if e.Actor == rep {
-			store = e.Food
-		}
-	}
-	if store < 0 {
-		return false
-	}
-	largest := 0
-	for _, o := range v.Plots {
-		if o.ID != p.ID {
-			largest = max(largest, len(o.Residents))
-		}
-	}
-	return float64(store) >= insurance*float64(largest)
+	return float64(lastStore(v, rep)) >= target
 }

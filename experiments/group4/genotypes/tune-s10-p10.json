@@ -1,0 +1,7 @@
+{
+  "_about": "3.2 tuning: v6 with the true blight rate (oracle), stalk 1.0, sporulation 1.0, fixed across blight levels.",
+  "plasticity": "oracle",
+  "norm": "fixed",
+  "stalk": 1.0,
+  "sporulation": 1.0
+}

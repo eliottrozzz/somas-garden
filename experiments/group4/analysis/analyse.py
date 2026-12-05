@@ -107,7 +107,7 @@ def load_worlds() -> pd.DataFrame:
         if not grid.exists():
             continue
         for f in sorted(grid.glob("*/*/b*_g*.csv")):
-            if f.name.endswith(".events.csv"):
+            if f.name.endswith((".events.csv", ".monthly.csv")):
                 continue
             pop, genotype = f.parent.parent.name, f.parent.name
             df = pd.read_csv(f)

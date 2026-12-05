@@ -9,6 +9,8 @@
 //	-genes FILE|JSON  override genes, e.g. -genes '{"generosity":0}'
 //	-clonal           every agent in the world runs our agent
 //	-events FILE      also write per-world event metrics (blights, rescues...)
+//	-monthly FILE     also write per-month survival, satisfaction, blights and
+//	                  the blight rate our agents believe in (v6 sensing)
 //	-show-genes       print the gene values after overrides and exit
 //	-skip-check       run even if dicty is stale against teams/group-4
 //	-detach           keep the engine's JSON copy of each observation (slow;
@@ -45,7 +47,7 @@ func main() {
 }
 
 type labFlags struct {
-	genes, events, trace                 string
+	genes, events, trace, monthly        string
 	clonal, showGenes, skipCheck, detach bool
 }
 
@@ -71,6 +73,13 @@ func run(args []string) error {
 			return err
 		}
 		defer events.close()
+	}
+	var monthly *monthLog
+	if lab.monthly != "" {
+		if monthly, err = newMonthLog(lab.monthly); err != nil {
+			return err
+		}
+		defer monthly.close()
 	}
 	var trace *traceLog
 	if lab.trace != "" {
@@ -98,6 +107,9 @@ func run(args []string) error {
 				ours[a.ID] = true
 				w.Deciders[a.ID] = func(v society.Observation) society.Decision {
 					t.scan()
+					if v.Phase == "month_end" {
+						t.sampleBeliefs(v.Month)
+					}
 					return dicty.LabDecide(v)
 				}
 			}
@@ -106,6 +118,9 @@ func run(args []string) error {
 			t.scan()
 			if events != nil {
 				events.write(w, t, lab.clonal)
+			}
+			if monthly != nil {
+				monthly.write(w, t)
 			}
 		}, nil
 	}
@@ -140,6 +155,8 @@ func splitArgs(args []string) (labFlags, []string, error) {
 			lab.events, err = takeValue()
 		case "trace":
 			lab.trace, err = takeValue()
+		case "monthly":
+			lab.monthly, err = takeValue()
 		case "clonal":
 			lab.clonal = !hasValue || value == "true"
 		case "show-genes":
@@ -246,6 +263,48 @@ type tracker struct {
 
 	trace                 *traceLog
 	starvedOn, blightedOn map[int]int // exclusions per plot since the last daily sample
+
+	// per month (index month-1): our agents' believed blight rate at the
+	// month's end, and cumulative blight counts when it was sampled
+	beliefs                    []belief
+	blightsAt, failedAt, month []int
+}
+
+type belief struct{ mean, low, high float64 }
+
+// ourIDs lists our agents in ID order, so float sums over them do not depend
+// on map iteration order and the logs are byte-for-byte reproducible.
+func (t *tracker) ourIDs() []int {
+	ids := make([]int, 0, len(t.ours))
+	for id := range t.ours {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	return ids
+}
+
+// sampleBeliefs reads the blight rate each of our agents believes in from its
+// private memory, once per month at month_end (after the last close).
+func (t *tracker) sampleBeliefs(month int) {
+	if len(t.beliefs) >= month {
+		return
+	}
+	t.scan()
+	b := belief{low: 1, high: 0}
+	n := 0
+	for _, id := range t.ourIDs() {
+		p := dicty.LabBlightRate(t.w.Agents[id].Memory, t.w.Settings)
+		b.mean += p
+		b.low, b.high = min(b.low, p), max(b.high, p)
+		n++
+	}
+	b.mean /= float64(max(1, n))
+	for len(t.beliefs) < month-1 {
+		t.beliefs = append(t.beliefs, belief{-1, -1, -1})
+	}
+	t.beliefs = append(t.beliefs, b)
+	t.blightsAt = append(t.blightsAt, t.counts["blight"])
+	t.failedAt = append(t.failedAt, t.counts["plot_failed"])
 }
 
 func (t *tracker) add(key string, amount float64) {
@@ -339,7 +398,7 @@ func newTraceLog(path string) (*traceLog, error) {
 	l := &traceLog{file: f, writer: csv.NewWriter(f)}
 	return l, l.writer.Write([]string{"seed", "absolute_day", "month", "day", "phase", "plot", "residents", "stock",
 		"capacity", "government", "harvest_order", "quota", "trade_rep", "trade_food", "resident_food",
-		"mean_body", "starved", "blight_excluded"})
+		"mean_body", "starved", "blight_excluded", "crop_event", "aid_needed"})
 }
 
 func (l *traceLog) write(t *tracker) {
@@ -366,7 +425,7 @@ func (l *traceLog) write(t *tracker) {
 			w.Phase, strconv.Itoa(p.ID), strconv.Itoa(residents), strconv.Itoa(p.Stock), strconv.Itoa(p.Capacity),
 			strconv.FormatBool(p.Government), p.Rules["harvestOrder"].Mode, quota, strconv.Itoa(rep),
 			strconv.Itoa(repFood), strconv.Itoa(food), num(body / float64(max(1, residents))),
-			strconv.Itoa(t.starvedOn[p.ID]), strconv.Itoa(t.blightedOn[p.ID]),
+			strconv.Itoa(t.starvedOn[p.ID]), strconv.Itoa(t.blightedOn[p.ID]), p.CropEvent, strconv.Itoa(p.AidNeeded),
 		})
 	}
 }
@@ -427,6 +486,60 @@ func (l *eventLog) write(w *society.World, t *tracker, clonal bool) {
 }
 
 func (l *eventLog) close() {
+	l.writer.Flush()
+	_ = l.file.Close()
+}
+
+// monthLog writes one row per world per month: our agents' exclusions and
+// mean satisfaction that month, the world's blights and lost plots, and the
+// blight rate our agents believed in at the month's end.
+type monthLog struct {
+	file   *os.File
+	writer *csv.Writer
+}
+
+func newMonthLog(path string) (*monthLog, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	l := &monthLog{file: f, writer: csv.NewWriter(f)}
+	return l, l.writer.Write([]string{"seed", "agent_name", "blightChance", "dailyGrowthPercent", "month", "our_agents",
+		"our_exclusions", "our_mean_score", "exclusions", "blights", "plots_failed", "belief", "belief_min", "belief_max"})
+}
+
+func (l *monthLog) write(w *society.World, t *tracker) {
+	s := w.Settings
+	prevB, prevF := 0, 0
+	for i, m := range w.Months {
+		excl, score := 0, 0.0
+		for _, id := range t.ourIDs() {
+			score += m.Scores[id]
+		}
+		for _, tr := range m.Teams {
+			if tr.Team == 0 || strings.HasPrefix(tr.Name, w.Teams[0].Name+"/") {
+				excl += tr.Exclusions
+			}
+		}
+		row := []string{strconv.FormatInt(w.Seed, 10), w.Teams[0].Name, num(s.BlightChance), strconv.Itoa(s.DailyGrowthPercent),
+			strconv.Itoa(m.Month), strconv.Itoa(len(t.ours)), strconv.Itoa(excl), num(score / float64(max(1, len(t.ours)))),
+			strconv.Itoa(m.Exclusions)}
+		if i < len(t.beliefs) && t.beliefs[i].mean >= 0 {
+			b := t.beliefs[i]
+			row = append(row, strconv.Itoa(t.blightsAt[i]-prevB), strconv.Itoa(t.failedAt[i]-prevF), num(b.mean), num(b.low), num(b.high))
+			prevB, prevF = t.blightsAt[i], t.failedAt[i]
+		} else {
+			row = append(row, "", "", "", "", "")
+		}
+		_ = l.writer.Write(row)
+	}
+	l.writer.Flush()
+}
+
+func (l *monthLog) close() {
 	l.writer.Flush()
 	_ = l.file.Close()
 }

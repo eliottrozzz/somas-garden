@@ -1,0 +1,5 @@
+{
+  "_about": "FIXED: v6 that never learns. It believes the default 4% blight rate for ever, so it isolates the value of learning (PLASTIC - FIXED). stalkFloor 0: v6 as fitted and tested for H3 (v6.1 adds the floor).",
+  "plasticity": "off",
+  "stalkFloor": 0
+}

@@ -85,3 +85,71 @@ Append-only. Each entry records what was decided, why, and what was rejected.
 - **Decided:** the harness can log every plot's state each day. It found the growth-25 mechanism: zero surplus plus the
   Trade rep's relief stockpile leads to compounding field collapse. It only reads state: the same world with and without
   `-trace` gives identical CSVs.
+
+## 2026-12-05: v6 splits relief between concurrent blights (a shared relief plan)
+- **Decided:** every Dicty Trade rep computes the same assignment of reps to blighted plots from the public view: the blighted
+  plots, their needs, and each rep's last public balance. The plan maximises the number of residents saved (ties: most slack on the thinnest
+  rescue, then most useful carrots). It is an exhaustive search (6 plots give at most 15,625 assignments), switching to a greedy fallback above 50,000.
+- **Why:** a trace of v5 at 8% blight (growth 40, training seeds 1–3, `-trace` now logs crop events) found **all 24 lost plots on days
+  with 2–3 concurrent blights**, often with plenty in store: 232 carrots in the unblighted reps against 120 needed. v5 sends
+  every rep's relief to the neediest plot. A second blighted plot is then saved only by the first one's own rep, and a third gets nothing.
+  At 20% blight, 104 of 126 losses fell on days with more than one blight.
+- **Rejected:** a bigger fund (the fund was not short) and messaging (the game has none). A deterministic plan computed from shared
+  information needs no communication, much as Dicty cells all respond to the same cAMP field.
+- **Caveat:** other teams' reps do not follow the plan (built-ins send to the lowest-ID blighted plot). This is measured with the SPLIT− strain.
+
+## 2026-12-05: v6 learns the blight rate at each day's close
+- **Decided:** count crop events on every plot in the `close` phase. By then each blight has resolved to rescued or failed, and excluded
+  cells still get a close decision, so no cell stops watching. A trial is an occupied plot-day from day 4 on (the engine draws no crop
+  events on days 1–3). A plot lost this month is remembered so it is not counted again. The belief is the mean of a Beta posterior with
+  prior Beta(2, 48): mean 4%, worth 50 plot-days, about a third of a month. It is kept in private memory across meteors.
+- **Why:** the engine draws one Bernoulli per occupied plot per day, so the posterior mean is the natural estimator. At 162 plot-days
+  a month, its SD after 12 months is about 0.4 pp at 4% blight.
+- **Rejected:** updating only at month boundaries (the plan's "month 1 behaves like v5"). It delays the response in a harsh world by a
+  month and gains nothing, because with no data the belief is the prior and v6's fund target at 4% equals v5's.
+
+## 2026-12-05: v6 sizes the relief fund by concurrent-blight risk
+- **Decided:** each rep's share of the fund is (residents of the k largest other plots) / (reps − k). Here k is the smallest number of
+  simultaneous blights that is exceeded on at most 1% of days, under Binomial(other plots with a rep, believed rate). It is zero
+  when k = 0 (a belief below about 0.2%): no fund is needed, and every cell may eat its surplus.
+- **Why:** at 4% this rule gives k = 2 and (60 + 60) / 4 = 30 carrots, exactly v5's "half the largest other plot", so the default
+  world is unchanged. It grows with blight (k = 3 at 20%: 57 carrots, nearly a full store) and vanishes when blight never comes.
+
+## 2026-12-05: the fund is built only from a surplus
+- **Decided:** the Trade rep stockpiles (harvests two days' need) only where a full field's sustainable yield K·r/(1+r)
+  exceeds its residents' need, and only while the fund target is positive. Otherwise it harvests like a resident. The quota trigger
+  moves from a fixed 70% to the MSY stock K/(1+r).
+- **Why:** the growth-25 trace (F1b): with zero surplus, the stockpile is taken from the field's capital and compounds into collapse.
+
+## 2026-12-05: v6 evaluation design and the H3 rule (fixed before any held-out run)
+- **Genotypes:** PLASTIC (the submission), ORACLE (reads `blightChance`, an upper bound), FIXED (believes 4% for ever, which isolates learning)
+  and SPLIT− (v6 with v5's relief targeting, which isolates the plan). WT and SOLO are taken from grid-v1: the engine and seeds are unchanged.
+- **Reaction-norm fit:** training seeds 1–10, growth 40, clonal and mixed, ORACLE belief (so each row is fitted at its true rate).
+  Candidates are stalk ∈ {0.3, 0.6, 1.0} × sporulation ∈ {0, 0.5, 1.0}. Per blight level, take the combination with the highest survival
+  averaged over the two populations; among those within 0.5 pp of the best, take the highest mean satisfaction.
+- **H3 rule:** per cell, compare PLASTIC − WT, paired by held-out seed. If the survival CI (95% bootstrap) excludes 0, that cell is a win or
+  loss on survival. Otherwise satisfaction decides it in the same way, and if neither CI excludes 0 it is a tie. H3 is supported if PLASTIC
+  has no loss in the default cell (4%, growth 40) and wins a majority (≥ 20) of the 39 off-default cells. Clonal is primary, mixed secondary.
+- **Also reported, not tested:** PLASTIC − FIXED (what learning adds), ORACLE − PLASTIC (what learning costs) and v6 − SPLIT− (what the plan adds).
+
+## 2026-12-05: the submission gate's "no worse" (fixed before the v6 gate runs)
+- **Decided:** the gate compares PLASTIC with v5 WT in the mixed population (50 Dictys among five other teams) at the default
+  world (4%, growth 40) and the team's harsh world (5%, growth 35), held-out seeds 101–120, paired by seed. PLASTIC is "no worse"
+  in a world if neither 95% bootstrap CI of PLASTIC − WT, for survival or for satisfaction, lies entirely below 0. v5 is rebuilt from commit 4632f8e in a worktree, so both strains run on the same engine and seeds.
+- **Why:** mixed worlds are the ones the official runner plays; the gate protects the submission, not the hypothesis, so a tie passes.
+
+## 2026-12-05: the gate caught a 0.5 pp regression; v6.1 keeps v5's stalk as a floor
+- **Found:** v6 as fitted fails the submission gate in the default mixed world: survival −0.5 pp [−1.0, −0.1] against v5 (seeds 101–120;
+  satisfaction +0.6 [−0.1, +1.3]). The harsh world passes (−0.1 [−0.6, +0.4]).
+- **Cause (training seeds only):** the norm gives stalk 0.3 at 0–4% blight. In mixed worlds stalk 0.3 is below 0.6 at every low blight
+  level (−0.10, −0.41, −0.71 pp at 2/4/6%), but clonal survival sits at 100% there, so averaging the two populations halved the loss
+  and put it inside the 0.5 pp tie band, where satisfaction picked the stingier stalk. The relief plan is not the cause: in mixed
+  training worlds v6 at stalk 0.6 matches v5 (94.98% vs 94.90% at 4%).
+- **Decided:** H3 is still tested on v6 exactly as pre-registered (grid-v6). The submission is **v6.1**: the same fit rule with candidates
+  restricted to stalk ≥ 0.6 (never give less than v5 did), refitted on training seeds 1–10 only. v6.1 must pass the same gate on
+  **fresh seeds 121–140**, never used before; seeds 101–120 are reported too.
+- **Rejected:** re-fitting on the gate seeds (that would tune on held-out data), and submitting v6 with a known regression.
+- **Result:** v6.1 passes on seeds 121–140 (default −0.2 pp [−0.8, +0.4], harsh −0.3 [−1.3, +0.8]) and on 101–120 (−0.1, +0.0),
+  satisfaction within CI everywhere: a tie with v5 in mixed worlds. In code v6.1 is the fitted table plus a gene `stalkFloor = 0.6`;
+  the v6 strains' genotype files set it to 0. `results/check-v61/` shows both reproduce their gate runs byte for byte
+  (results, events and monthly logs).

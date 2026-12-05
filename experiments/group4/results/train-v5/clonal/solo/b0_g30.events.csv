@@ -1,0 +1,11 @@
+seed,agent_name,clonal,blightChance,dailyGrowthPercent,months,days,plots,agents,our_agents,blight,bumper,blight_rescued,plot_failed,excluded_blight,excluded_starved,our_excluded_blight,our_excluded_starved,gift,gift_carrots,our_gift,our_gift_carrots,donation,donation_carrots,our_donation,our_donation_carrots,funding,rejected,ration_breach,plot_days,gov_plot_days,quota_plot_days,mean_field_fraction
+1,solo,true,0,30,12,30,6,300,300,0,76,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9925398148148153
+2,solo,true,0,30,12,30,6,300,300,0,102,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924851851851852
+3,solo,true,0,30,12,30,6,300,300,0,67,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924027777777782
+4,solo,true,0,30,12,30,6,300,300,0,69,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.992362962962963
+5,solo,true,0,30,12,30,6,300,300,0,59,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924916666666669
+6,solo,true,0,30,12,30,6,300,300,0,87,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.992451851851852
+7,solo,true,0,30,12,30,6,300,300,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.992675
+8,solo,true,0,30,12,30,6,300,300,0,77,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924500000000004
+9,solo,true,0,30,12,30,6,300,300,0,90,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924629629629633
+10,solo,true,0,30,12,30,6,300,300,0,105,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2160,0,0,0.9924796296296297
