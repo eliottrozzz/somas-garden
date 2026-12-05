@@ -10,7 +10,10 @@
 // See README.
 package dicty
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 var (
 	pacemaker = 0.1 // [entrepreneurial] chance a cell starts or relays the signal to organise
@@ -24,6 +27,12 @@ var (
 	// "stalk", "psf", "sporulation", or "solo" (never organises at all).
 	// The submitted agent is the wild type, "".
 	knockout = ""
+	// aggregate is where a cell settles each month. "spread": over every plot
+	// in proportion to its capacity, by ID (v6.1). "fill": every Dicty ranks
+	// the plots the same way (largest field first) and joins the first one
+	// not yet full, so Dictys stream into a few bodies without overcrowding
+	// any. "centre": every Dicty joins the largest field (lab control).
+	aggregate = "spread"
 )
 
 // expressed reports whether a mechanism is active in this strain. A solo
@@ -44,7 +53,7 @@ func chance(v View, salt int64) float64 {
 func Decide(v View) Action {
 	a := Action{}
 	if v.Phase == "placement" {
-		p := defaultPlot(v)
+		p := settle(v)
 		a.PlotChoice = &p
 		return a
 	}
@@ -117,6 +126,30 @@ func freeMind(v View) float64 {
 		m -= p
 	}
 	return math.Max(0, m)
+}
+
+// settle picks this month's plot. Placement is sequential and every cell sees
+// who has already settled, so the same ranking from the same public view
+// gathers Dictys without any need to recognise each other.
+func settle(v View) int {
+	if aggregate == "spread" || len(v.Plots) == 0 {
+		return defaultPlot(v)
+	}
+	order := make([]int, len(v.Plots))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return v.Plots[b].Capacity - v.Plots[a].Capacity })
+	if aggregate == "centre" {
+		return v.Plots[order[0]].ID
+	}
+	per := max(1, v.Settings.CapacityPerAgent)
+	for _, i := range order {
+		if len(v.Plots[i].Residents)*per < v.Plots[i].Capacity {
+			return v.Plots[i].ID
+		}
+	}
+	return defaultPlot(v)
 }
 
 // Same spread as the engine's default placement: plots filled in proportion

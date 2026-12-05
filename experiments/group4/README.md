@@ -16,7 +16,8 @@ decisions are logged in [DECISIONS.md](DECISIONS.md).
 | `analysis/fit_norm.py` | Plan task 3.2: fits v6's reaction norm (the table in `teams/group-4/sense.go`) on training seeds from `results/train-v6/`. |
 | `analysis/analyse_v6.py` | Plan task 3.3: tests H3 by the fixed rule and draws F4, F4b and F2b from `results/grid-v6*/` (plus grid-v1 for WT and SOLO). |
 | `analysis/gate.py` | Plan task 3.4: the submission gate, v6 vs v5 in the default and harsh mixed worlds (`results/gate-v5/`, `gate-v6/`). |
-| `genotypes/` | One JSON of gene overrides per strain. v5 era: `wt`, `solo`, `ko-*`. v6: `plastic` (the submission), `oracle`, `fixed`, `ko-split`, and the `tune-*` grid used by `fit_norm.py`. Each file says what it is in `_about`. |
+| `analysis/h4.py` | H4, aggregation vs dispersal: pilot on training seeds, then `agg-fill` vs v6.1 on held-out seeds 101–120 (`results/pilot-agg/`, `h4-agg*/`) → `results/analysis/h4.md`, F5. |
+| `genotypes/` | One JSON of gene overrides per strain. v5 era: `wt`, `solo`, `ko-*`. v6: `plastic` (the submission), `oracle`, `fixed`, `ko-split`, and the `tune-*` grid used by `fit_norm.py`. v6.1: `v61` (the submission); H4: `agg-fill`, `agg-centre`. Each file says what it is in `_about`. |
 | `sweep.sh` | Runs genotypes over a blight × growth grid, one process per cell, on 3/4 of the cores. |
 | `results/` | `grid-v1/` (v5 strains, seeds 101–110, every cell), `grid-v1-s111/` (seeds 111–120, growth-40 row), `train-v5/` and `train-v6/` (training seeds 1–10), `belief/` (task 3.1), `grid-v6*/` (v6 strains, held-out), `gate-v5/` and `gate-v6/` (task 3.4), `analysis/` (generated tables, `decisions.md`, `norm_fit.md`, `h3.md`, `gate.md`), `figs/` (figures and their readings). |
 | `../../pkg/society` | One lab-only engine change: `World.RawViews` skips the defensive JSON copy of each observation (see below). |
@@ -38,7 +39,7 @@ Extra flags beyond the official runner's:
 | `-genes FILE\|JSON` | Override genes, e.g. `-genes '{"stalk":0}'` or `-genes genotypes/solo.json`. Unknown names are errors. |
 | `-clonal` | Every agent in the world runs our agent (the opponent teams are relabelled `<name>/1`, `<name>/2`, ...). |
 | `-events FILE` | Per-world event metrics: blights, rescues, failed plots, exclusions by cause (all and ours), relief gifts and donations (all and ours), government and quota plot-days, mean field fraction. |
-| `-trace FILE` | One row per plot per day (sampled at the day's first decision): residents, field stock, government, harvest order, quota, Trade rep and its store, residents' food and body, and the exclusions since the previous sample. For diagnosing single worlds; large for long sweeps. |
+| `-trace FILE` | One row per plot per day (sampled at the day's first decision): residents, field stock, government, harvest order, quota, Trade rep and its store, residents' food and body, the exclusions since the previous sample, and how many residents are ours and whether the Trade rep is. For diagnosing single worlds; large for long sweeps. |
 | `-monthly FILE` | One row per world per month: our agents' exclusions and mean satisfaction, the world's blights and lost plots, and the blight rate our agents believe in at the month's end (v6's `sense.go`; mean, min and max over our agents). |
 | `-show-genes` | Print the gene values after overrides, then exit. |
 | `-detach` | Keep the engine's JSON copy of each observation. It is slow and only exists to check that the fast default changes nothing. |

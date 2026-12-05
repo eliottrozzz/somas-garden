@@ -35,7 +35,14 @@ the others were lost. In v6 every Dicty Trade rep computes the same plan from th
 what each needs, every rep's last public balance): the assignment of reps to blighted plots that saves the most residents.
 Each rep then sends its own part. No messages are needed, much as every Dicty cell responds to the same cAMP field.
 
-`knockout` is always "" here; `plasticity`, `norm` and `relief` select lab controls. Our experiments
+## Why our cells don't gather
+
+Real Dicty aggregate into one body. Ours organise on the plot where they live and stay spread over every plot. We tested
+gathering (`aggregate`: every Dicty joins the largest plot not yet full) and it lost every mixed world, by 43 points of
+survival in the default one: other teams still settle there, so crowded fields starve, and only other plots can rescue a
+blighted one. Dicty aggregate only once food runs out; in this game it keeps growing back.
+
+`knockout` is always "" here; `plasticity`, `norm`, `relief` and `aggregate` select lab controls. Our experiments
 (`experiments/group4` on the team fork's `group-4/lab` branch) set them to switch off one mechanism at a time, like a lab strain.
 
 ## Tested locally

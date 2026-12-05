@@ -398,16 +398,19 @@ func newTraceLog(path string) (*traceLog, error) {
 	l := &traceLog{file: f, writer: csv.NewWriter(f)}
 	return l, l.writer.Write([]string{"seed", "absolute_day", "month", "day", "phase", "plot", "residents", "stock",
 		"capacity", "government", "harvest_order", "quota", "trade_rep", "trade_food", "resident_food",
-		"mean_body", "starved", "blight_excluded", "crop_event", "aid_needed"})
+		"mean_body", "starved", "blight_excluded", "crop_event", "aid_needed", "our_residents", "trade_rep_ours"})
 }
 
 func (l *traceLog) write(t *tracker) {
 	w := t.w
 	for _, p := range w.Plots {
-		residents, food, body := 0, 0, 0.0
+		residents, ours, food, body := 0, 0, 0, 0.0
 		for _, a := range w.Agents {
 			if a.Alive && a.Plot == p.ID {
 				residents++
+				if t.ours[a.ID] {
+					ours++
+				}
 				food += a.Food
 				body += a.Body
 			}
@@ -426,6 +429,7 @@ func (l *traceLog) write(t *tracker) {
 			strconv.FormatBool(p.Government), p.Rules["harvestOrder"].Mode, quota, strconv.Itoa(rep),
 			strconv.Itoa(repFood), strconv.Itoa(food), num(body / float64(max(1, residents))),
 			strconv.Itoa(t.starvedOn[p.ID]), strconv.Itoa(t.blightedOn[p.ID]), p.CropEvent, strconv.Itoa(p.AidNeeded),
+			strconv.Itoa(ours), strconv.FormatBool(rep >= 0 && t.ours[rep]),
 		})
 	}
 }

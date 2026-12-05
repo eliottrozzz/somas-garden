@@ -3,7 +3,7 @@
 package dicty
 
 // LabSourceHash fingerprints the sources this copy was made from.
-const LabSourceHash = "a37414aded7b714b15a1f1b6"
+const LabSourceHash = "71235c56b00a6147c572b194"
 
 // LabGenes maps each gene (a const in the submitted agent) to its variable here.
 func LabGenes() map[string]any {
@@ -13,6 +13,7 @@ func LabGenes() map[string]any {
 		"stalk":       &stalk,
 		"sporulation": &sporulation,
 		"knockout":    &knockout,
+		"aggregate":   &aggregate,
 		"plasticity":  &plasticity,
 		"priorRate":   &priorRate,
 		"priorWeight": &priorWeight,

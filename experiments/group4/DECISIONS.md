@@ -153,3 +153,28 @@ Append-only. Each entry records what was decided, why, and what was rejected.
   satisfaction within CI everywhere: a tie with v5 in mixed worlds. In code v6.1 is the fitted table plus a gene `stalkFloor = 0.6`;
   the v6 strains' genotype files set it to 0. `results/check-v61/` shows both reproduce their gate runs byte for byte
   (results, events and monthly logs).
+
+## 2026-12-05: H4, aggregation vs dispersal (fixed before any aggregation run)
+- **Why:** Dicty's defining behaviour is aggregating, but our cells never gather on the map: `defaultPlot` spreads them over every
+  plot in proportion to capacity, the same plot every month. A traced mixed world (seeds 101–102) shows 2–13 Dictys per plot,
+  never more than 23% of a plot. No other team's agent aggregates either (G6 spreads by index, G2 picks the best plot, built-ins
+  spread by ID), so this is also the gap that makes Dicty distinct.
+- **Mechanism (gene `aggregate`):** at the monthly placement every Dicty ranks plots the same way from fixed public data
+  (capacity, largest first; then plot ID), with no need to recognise each other. `"spread"` is v6.1. `"fill"` joins the
+  first plot in that ranking whose residents so far are below its capacity in agents (capacity / capacityPerAgent), so
+  Dictys stream into a few bodies but never knowingly overcrowd one. `"centre"` sends every Dicty to the top plot.
+  Placement is sequential in a shuffled order and each agent sees who has settled, so `"fill"` works without messages.
+- **Our expectation, stated now:** dispersal may win. A Trade rep cannot relieve its own plot, so a plot is rescued only by
+  other plots' reps; gathering removes friends from the plots that would rescue us and makes each blight bigger.
+- **Pilot (chooses the variant):** training seeds 1–10, growth 40, blight 4/8/14%, clonal and mixed. The variant with the
+  higher mean survival of our cells in mixed worlds goes forward.
+- **H4 test:** that variant against v6.1 on held-out seeds 101–120, growth 40, every blight level, both populations, with the
+  H3 per-cell rule (a win or loss only when the paired 95% CI excludes zero). H4 is supported if the mixed default cell is a
+  win and no more than 1 of the 8 mixed cells is a loss.
+- **Ship only if:** H4 is supported and the aggregating strain passes the submission gate against v5 on fresh seeds 141–160.
+  Otherwise v6.1 stays the submission and H4 is reported as tested.
+- **Result (2026-12-05):** the pilot picked `fill` (mixed mean survival 26.1% against `centre` 0.1% and v6.1 70.4%). On
+  held-out seeds 101–120 it ties v6.1 in all 8 clonal cells and loses all 8 mixed cells (default −43.4 pp [−48.5, −38.9]).
+  **H4 not supported.** Crowded fields starve cells (196 of ours excluded for starvation per default mixed world, against 0)
+  and bigger plots fail more often. v6.1 stays the submission; `aggregate` stays as a lab gene, default `"spread"`, which
+  reproduces v6.1 byte for byte. No gate run was needed.
