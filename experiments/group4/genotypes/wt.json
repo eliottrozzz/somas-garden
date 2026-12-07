@@ -1,3 +1,7 @@
 {
-  "_about": "Wild type: the submitted agent (Dialists v5 genes)."
+  "_about": "Wild type: the submitted agent (Dialists v5 genes).",
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

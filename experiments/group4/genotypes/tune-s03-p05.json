@@ -3,5 +3,9 @@
   "plasticity": "oracle",
   "norm": "fixed",
   "stalk": 0.3,
-  "sporulation": 0.5
+  "sporulation": 0.5,
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

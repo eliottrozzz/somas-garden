@@ -1,4 +1,8 @@
 {
   "_about": "PLASTIC: Dicty v6 as fitted. Learns the blight rate from what it sees and invests to match; shared relief plan. stalkFloor 0: v6 as fitted and tested for H3 (v6.1 adds the floor).",
-  "stalkFloor": 0
+  "stalkFloor": 0,
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

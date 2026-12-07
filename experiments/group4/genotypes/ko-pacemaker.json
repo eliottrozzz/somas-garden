@@ -1,4 +1,8 @@
 {
   "_about": "PACEMAKER-: never starts or relays the signal to organise (no pledges, proposals or votes), but still donates if someone else builds a Trade rep.",
-  "knockout": "pacemaker"
+  "knockout": "pacemaker",
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

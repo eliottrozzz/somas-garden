@@ -178,3 +178,41 @@ Append-only. Each entry records what was decided, why, and what was rejected.
   **H4 not supported.** Crowded fields starve cells (196 of ours excluded for starvation per default mixed world, against 0)
   and bigger plots fail more often. v6.1 stays the submission; `aggregate` stays as a lab gene, default `"spread"`, which
   reproduces v6.1 byte for byte. No gate run was needed.
+
+## 2026-12-07: Dicty v8 takes Soong's Dialists v7 (fixed before any v8 run)
+- **Found:** Soong's Dialists v7 (commit 2d97d4d, merged upstream as PR #20 on 7 Dec) beats v6.1 in mixed worlds on gate seeds
+  101–140: our survival +8.3 pp [+4.9, +12.3] default and +10.5 [+6.4, +14.9] harsh, satisfaction +16. Leave-one-out inside v7
+  (a copy of v7 with each change behind a switch, run on the 4632f8e harness; all switches off reproduces `gate-v5` byte for byte):
+  electing ourselves to Trade carries +7.8 / +9.5 pp survival; always taking our regrowth share +1.7 / +0.9 satisfaction; the 85%
+  quota trigger +1.5 / +1.1 satisfaction; appetite 0.8, voteYes 0.3, exact aid and voting against loose quotas change nothing.
+  Mechanism: v5 and v6.1 nominate `Residents[0]`, so in mixed worlds only about a sixth of Trade reps, who hold our donations, are
+  ours (17% of relief gifts are ours). With self-nomination that is 41%, rescues go 88% → 96% and failed plots 8.6 → 3.0 per
+  default world. Results in `results/bench-v7/`.
+- **Decided:** v8 = v6.1 + `kin` (whoever proposes a Trade election nominates itself) + `looseNo` (vote against looser quotas
+  too, as the README already claimed). Two more of v7's changes are genes chosen on training seeds: `forage` (take our regrowth
+  share every day) and `psfLevel` (quota trigger at the MSY stock, 0, or at 85%). Not taken: appetite 0.8 (v6.1's sporulation
+  already eats more below 10% blight), voteYes 0.3 (no effect), exact aid (v6.1 already sends exactly the shortfall).
+- **Choice rule (training seeds 1–20, mixed):** worlds (4%, 30), (4%, 40), (8%, 30), (8%, 40) and (5%, 35). Keep `forage`, and
+  keep the 85% trigger, if against v8 without it the paired 95% CI of our survival lies entirely below 0 in none of the five worlds
+  and the mean satisfaction effect over the five is positive.
+- **Gate:** the bar is now v7, the upstream submission. v8 against v7 on fresh seeds 141–160, default and harsh mixed worlds;
+  pass if neither CI (survival, satisfaction) lies entirely below 0. Seeds 101–140 are reported too. Pass: PR v8 upstream in
+  place of v7. Fail: v7 stays; v8 is reported as a lab strain.
+- **Old genotype files** now set `kin: false, forage: false, psfLevel: 0, looseNo: false`, so each still names the strain it was
+  run as. Checked by rerunning `v61` on gate seeds 101–120 against `results/gate-v61`.
+- **Why `kin`:** Dicty's fruiting body can be exploited by non-kin cells that join it; kin discrimination (the *tgr* genes) is
+  its defence. Ours is cruder: the cell that calls the election stands for it, so the store is held by one of us.
+- **Result (2026-12-07):** the choice rule keeps both: the 85% trigger (satisfaction +0.6 to +1.4 in all five worlds, no survival CI
+  below 0) and `forage` (+0.1 to +3.1). **v8 passes the gate** against v7 on seeds 141–160: survival +0.8 pp [−0.0, +1.7] default and
+  +1.5 [−0.0, +3.1] harsh; satisfaction +1.8 [+0.3, +3.5] and +2.6 [+0.5, +5.0]. On seeds 101–140 also no CI below 0. Inside v8, `kin`
+  is worth +8.3 pp [+4.9, +12.5] (default) and +11.2 [+7.2, +15.8] (harsh). Mixed niche at 90% (grid seeds 101–110, growth-40 row
+  101–120): 11 cells for v5 and v6 → 16 for v8; edge at growth 40 from 4% to 8% blight. `check:agents` passes; official runner =
+  dictylab byte for byte (v8, seeds 42–43, 2 months, 8% blight). v8 is the submission. Analysis: `analysis/v8.py` → `results/analysis/v8.md`, F2c.
+- **Found after the gate (not acted on):** in all-Dicty worlds v8 loses to v6.1 as blight rises (−0.7 pp at 4%, −5.5 at 14%, −16.6
+  at 20%, growth 40), so the clonal niche is 23 cells against v6's 27 and the clonal edge 14% against 20%. A knockout run (clonal,
+  seeds 101–110) puts it on `forage`: −13.1 pp [−15.7, −10.3] at 20%, starvation 47 → 497 exclusions per world. When every cell takes
+  its regrowth share and gives the surplus to Trade (stalk 1 at high blight), the field drains into a fund nobody eats. Among strangers
+  the same regrowth goes to other teams anyway, so `forage` costs nothing there: it is a competitive trait.
+- **Rejected:** changing `forage` now (e.g. forage only while the reaction norm still eats surplus). The gate passed under fixed rules,
+  the submission plays mixed worlds, and a fix chosen after seeing held-out grid results would need its own training choice and fresh
+  seeds. Reported as a trade-off and as the obvious next experiment.

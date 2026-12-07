@@ -1,4 +1,8 @@
 {
   "_about": "STALK-: organises but never donates to Trade, and as Trade never sends blight relief.",
-  "knockout": "stalk"
+  "knockout": "stalk",
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

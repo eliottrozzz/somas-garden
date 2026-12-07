@@ -1,4 +1,8 @@
 {
   "_about": "PSF-: no prestarvation sensing. Never proposes a quota and abstains on quota votes.",
-  "knockout": "psf"
+  "knockout": "psf",
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

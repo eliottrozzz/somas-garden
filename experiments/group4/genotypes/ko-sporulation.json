@@ -1,4 +1,8 @@
 {
   "_about": "SPORE-: no insured appetite. Eats only daily need until the last-day feast.",
-  "knockout": "sporulation"
+  "knockout": "sporulation",
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }

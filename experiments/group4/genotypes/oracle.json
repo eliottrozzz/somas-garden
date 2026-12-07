@@ -1,5 +1,9 @@
 {
   "_about": "ORACLE: v6 reading the world's blightChance setting instead of learning it. Upper bound for PLASTIC. stalkFloor 0: v6 as fitted and tested for H3 (v6.1 adds the floor).",
   "plasticity": "oracle",
-  "stalkFloor": 0
+  "stalkFloor": 0,
+  "kin": false,
+  "forage": false,
+  "psfLevel": 0,
+  "looseNo": false
 }
